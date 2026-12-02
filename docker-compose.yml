@@ -1,6 +1,6 @@
 services:
   kafka:
-    image: apache/kafka:latest
+    image: apache/kafka:4.3.1
     container_name: telemetry_kafka
     ports:
       - "9092:9092"
@@ -23,7 +23,7 @@ services:
       - telemetry-net
 
   timescaledb:
-    image: timescale/timescaledb:latest-pg16
+    image: timescale/timescaledb:2.32.2-pg16
     container_name: telemetry_db
     ports:
       - "5432:5432"
@@ -38,7 +38,7 @@ services:
       - telemetry-net
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.0.7
     container_name: telemetry_rustfs
     ports:
       - "9000:9000" # S3 API
@@ -54,7 +54,7 @@ services:
       - telemetry-net
 
   grafana:
-    image: grafana/grafana-oss:latest
+    image: grafana/grafana:13.0.2
     container_name: telemetry_grafana
     ports:
       - "3000:3000"
