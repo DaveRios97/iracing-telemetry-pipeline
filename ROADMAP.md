@@ -3,7 +3,7 @@
 > Plan de construcción y aprendizaje, en orden de fases. Cada fase arregla o construye un componente y enseña los temas que usa.
 > Los códigos **AN-n** (análisis de datos) e **ING-n** (ingeniería de datos) apuntan al [temario al final de este archivo](#temario).
 >
-> Versión editable: [Mapa del proyecto en Claude](https://claude.ai/artifact/GrCQ5ra3qidUF9AobxtVJg) · Creado el 2026-11-29
+> Versión editable: [Mapa del proyecto en Claude](https://claude.ai/artifact/GrCQ5ra3qidUF9AobxtVJg) · Creado el 2026-11-29 · Actualizado el 2026-12-02
 
 ## De un vistazo
 
@@ -20,7 +20,7 @@ flowchart LR
   stg --> int["Intermedio<br/>Fase 4 · falta"]:::falta
   int --> mrt["Marts<br/>Fase 5 · falta"]:::falta
   mrt --> dash["Dashboards (Grafana)<br/>Fase 6 · parcial"]:::parcial
-  raw -.-> pq["Parquet en MinIO<br/>Fase 8 · falta"]:::falta
+  raw -.-> pq["Parquet en RustFS (S3)<br/>Fase 8 · falta"]:::falta
   classDef hecho fill:#e3f4e1,stroke:#2e7d32
   classDef parcial fill:#fff4dc,stroke:#d69e00
   classDef falta fill:#ffffff,stroke:#999999,stroke-dasharray:4 4
@@ -39,23 +39,40 @@ El objetivo es partir de un repo limpio y reproducible antes de cambiar nada.
 
 - Solo el collector está commiteado. Consumer, replayer, `db/`, `dashboards/` y `docker-compose.yml` están sin seguimiento.
 - Hay un `docker-compose.yml.bak` y un `telemetry_export.csv` de 2,2 MB sueltos en la raíz.
-- La IP de tu LAN (`192.168.20.63`) y las contraseñas están escritas en el compose y en `config.ini`.
+- La IP de tu LAN y las contraseñas están escritas en el compose, en `config.ini`, en `datasource.yml` y como valor por defecto en `consumer/db_writer.py`.
+- La imagen `minio/minio` ya no existe en Docker Hub: MinIO retiró sus imágenes y `docker compose up` falla al descargarla.
 - El README remite a un Quick Start que todavía no existe.
 
 **Qué hay que hacer**
 
+- [x] Mover IP y credenciales a un `.env` (con un `.env.example` versionado) y agregar `.env` al `.gitignore`.
+- [x] Leer las credenciales de Postgres en Grafana desde variables de entorno (`datasource.yml`).
+- [x] Pasar `collector/config.ini` a `config.example.ini` y dejar el archivo real fuera de git.
+- [x] Reemplazar MinIO por RustFS en el compose (decisión 10).
+- [ ] Quitar los valores por defecto de usuario y contraseña en `consumer/db_writer.py`, y que falle con un mensaje claro si faltan.
+- [ ] Buscar secretos con `grep` antes de cada commit de configuración.
+- [ ] Borrar el `.bak` y `NEXT_STEPS.md`, y mover los datos de ejemplo a `data/samples/`.
 - [ ] Commitear lo que ya funciona, en commits pequeños por componente.
-- [ ] Mover IP y credenciales a un `.env` (con un `.env.example` versionado) y agregar `.env` al `.gitignore`.
-- [ ] Borrar el `.bak` y decidir dónde viven los datos de ejemplo (`data/samples/`), fuera de la raíz.
+- [ ] Fijar la versión de cada imagen en vez de `:latest` (`docker compose images` muestra cuál corre).
+- [ ] Clonar el repo en una carpeta temporal y comprobar que levanta siguiendo solo el README.
 - [ ] Escribir el Quick Start real del README.
 
 **Conceptos que entran**
 
 - ING-21 Reproducibilidad: un pipeline que solo corre en tu máquina no es un pipeline.
+- ING-21 Reproducibilidad: depender de `:latest` y de imágenes de terceros rompe el stack sin tocar el código, como pasó con MinIO.
 
 **Por qué así**
 
 Cada fase siguiente cambia código que hoy no tiene historial. Sin commits previos no hay forma de comparar el antes y el después, ni de volver atrás si algo se rompe.
+
+El orden importa: los secretos se sacan antes del primer commit, porque lo que entra al historial de git se queda ahí aunque después se borre.
+
+**Lo que aprendimos**
+
+- Las variables de entorno se fijan al crear el contenedor: cambiar `.env` no afecta contenedores que ya existen.
+- Postgres y Grafana guardan la contraseña en su volumen la primera vez que arrancan; después la variable ya no la cambia.
+- `docker compose config` muestra los valores que Compose realmente va a usar, y las variables del shell tienen prioridad sobre `.env`.
 
 ---
 
@@ -310,18 +327,18 @@ Esta fase va después de los marts porque no tiene sentido automatizar algo que 
 
 ## Fase 8 · Parquet, almacenamiento frío y archivos .ibt
 
-Los datos viejos salen de la base caliente a archivos Parquet en MinIO, y los `.ibt` de iRacing entran como una segunda fuente batch a resolución completa.
+Los datos viejos salen de la base caliente a archivos Parquet en el object storage (RustFS), y los `.ibt` de iRacing entran como una segunda fuente batch a resolución completa.
 **Listo cuando:** una sesión archivada se consulta desde Parquet con DuckDB y da los mismos resultados que desde Timescale, y un `.ibt` cargado produce las mismas tablas staging que el stream.
 
 **Qué hay hoy**
 
-- MinIO está en el compose pero no se usa.
+- RustFS está en el compose (reemplazó a MinIO en la Fase 0), pero todavía no se usa.
 - El BLUEPRINT describe continuous aggregates, retención y exportación a Parquet, sin implementar.
 - Los `.ibt` se generan en `Documents/iRacing/telemetry`, pero el pipeline no los lee.
 
 **Qué hay que hacer**
 
-- [ ] Exportar las sesiones viejas a Parquet en MinIO, particionadas por pista y fecha.
+- [ ] Exportar las sesiones viejas a Parquet en RustFS, a través de la API S3, particionadas por pista y fecha.
 - [ ] Configurar la retención en Timescale después de confirmar el archivo.
 - [ ] Comparar tamaño y velocidad de consulta entre CSV, Postgres y Parquet con la misma sesión.
 - [ ] Escribir un lector de `.ibt` que cargue a la misma zona raw con su propia fuente marcada.
@@ -343,7 +360,7 @@ Esta fase va al final porque es optimización, no funcionalidad. Pero es la que 
 
 ## Registro de decisiones
 
-Las 9 decisiones están abiertas: la propuesta es un punto de partida, y cada una se cierra en su fase después de discutirla. Al decidir, se anota la elección y el motivo en una línea.
+Hay 10 decisiones. La 10 ya está decidida; las demás siguen abiertas: la propuesta es un punto de partida, y cada una se cierra en su fase después de discutirla. Al decidir, se anota la elección y el motivo en una línea.
 
 | # | Decisión | Fase | Opciones | Propuesta inicial | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -356,6 +373,7 @@ Las 9 decisiones están abiertas: la propuesta es un punto de partida, y cada un
 | 7 | Segmentación de la pista | 5 | tramos iguales · por curva · cortes a mitad de recta | Por curva, con cortes a mitad de recta | Abierta |
 | 8 | Fuente de vueltas de referencia | 5 | vueltas propias · `.ibt` de paquetes de setup · Garage 61 | Vueltas propias primero, luego `.ibt` | Abierta |
 | 9 | Orquestador | 7 | Dagster · Airflow (el BLUEPRINT) · cron | Dagster, por su integración con dbt y menor peso | Abierta |
+| 10 | Object storage | 0 | MinIO (sin imágenes públicas) · RustFS · Garage · SeaweedFS | RustFS, con la API S3 como contrato: las variables se llaman `S3_*` para poder cambiar de proveedor sin tocar el código | Decidida |
 
 ---
 
