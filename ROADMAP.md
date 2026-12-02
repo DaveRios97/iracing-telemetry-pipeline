@@ -97,6 +97,7 @@ El collector tiene que enviar todo lo que después vamos a preguntar, porque lo 
 - [ ] Leer del YAML de la sesión el identificador de sesión, la pista y el carro, y enviarlos en cada batch.
 - [ ] Usar `SessionTick` para no enviar dos veces el mismo frame.
 - [ ] Agregar `schema_version` al payload.
+- [ ] Actualizar el replayer y su muestra (`sample_race_5laps.csv`) al nuevo payload, para que el consumer reciba un solo formato.
 - [ ] Decidir la frecuencia de captura (decisión 1).
 - [ ] Unificar el código en módulos y usar una sola forma de `is_connected`.
 
@@ -136,6 +137,7 @@ El consumer tiene que guardar cada muestra exactamente una vez, con su tiempo re
 - [ ] Commitear offsets a mano, solo después de un insert exitoso (decisión 4).
 - [ ] Mandar los mensajes que no se puedan parsear a una tabla o topic de errores (dead-letter).
 - [ ] Probarlo: reproducir el mismo CSV dos veces y comparar conteos.
+- [ ] Actualizar `export_lap.sh` para filtrar por sesión y vuelta, validar los argumentos y escribir en `data/exports/`.
 
 **Conceptos que entran**
 
