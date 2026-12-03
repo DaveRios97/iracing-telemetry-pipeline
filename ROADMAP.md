@@ -100,6 +100,11 @@ El collector tiene que enviar todo lo que después vamos a preguntar, porque lo 
 - [ ] Actualizar el replayer y su muestra (`sample_race_5laps.csv`) al nuevo payload, para que el consumer reciba un solo formato.
 - [ ] Decidir la frecuencia de captura (decisión 1).
 - [ ] Unificar el código en módulos y usar una sola forma de `is_connected`.
+- [ ] Actualizar `kafka-python` a una versión que funcione en Python 3.12+ (la 2.0.2 falla al importar) en el replayer y el collector.
+- [ ] Fijar versiones exactas en todos los `requirements.txt` (hoy el collector no fija ninguna y el consumer usa un rango).
+- [ ] Quitar `pandas` de `replayer/requirements.txt`: `replay.py` no lo usa.
+- [ ] Documentar la versión de Python de cada componente (README y un `.python-version`).
+- [ ] Adaptar el `value_serializer` al estilo de `kafka-python` 3 para quitar el `DeprecationWarning`.
 
 **Conceptos que entran**
 
